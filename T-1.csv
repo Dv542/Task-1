@@ -1,0 +1,53 @@
+from scapy.all import sniff, wrpcap
+import csv
+from datetime import datetime
+
+# Packet capture settings
+INTERFACE = None         # Set to "eth0", "wlan0", etc., or leave None for default
+PACKET_COUNT = 50        # Number of packets to capture
+PCAP_FILENAME = "captured_packets.pcap"
+CSV_FILENAME = "captured_packets.csv"
+
+# Store captured packets for saving later
+captured_packets = []
+
+# CSV header and rows
+csv_data = [["Timestamp", "Source IP", "Destination IP", "Protocol", "Length"]]
+
+# Packet callback function
+def packet_callback(packet):
+    global captured_packets, csv_data
+
+    captured_packets.append(packet)
+
+    timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+
+    src_ip = packet[1].src if packet.haslayer("IP") else "N/A"
+    dst_ip = packet[1].dst if packet.haslayer("IP") else "N/A"
+    proto = packet[1].proto if packet.haslayer("IP") else "N/A"
+    length = len(packet)
+
+    print(f"[{timestamp}] {src_ip} -> {dst_ip} | Protocol: {proto} | Length: {length}")
+
+    # Append to CSV data
+    csv_data.append([timestamp, src_ip, dst_ip, proto, length])
+
+# Save packets to .pcap and .csv
+def save_files():
+    print(f"\nSaving to {PCAP_FILENAME} and {CSV_FILENAME}...")
+    wrpcap(PCAP_FILENAME, captured_packets)
+
+    with open(CSV_FILENAME, mode='w', newline='') as file:
+        writer = csv.writer(file)
+        writer.writerows(csv_data)
+
+    print("Files saved successfully.")
+
+# Start sniffing
+def start_sniffing():
+    print(f"Starting packet capture on interface: {INTERFACE or 'default'}")
+    sniff(iface=INTERFACE, prn=packet_callback, count=PACKET_COUNT)
+    save_files()
+
+if __name__ == "__main__":
+    start_sniffing()
